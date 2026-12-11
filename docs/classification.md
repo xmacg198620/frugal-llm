@@ -40,9 +40,11 @@ Incoming Request ("model": "auto")
          │
          ▼
 ┌────────────────────────────────────────────────────────┐
-│ 1. System One Decision Engine (TypeSafe Jev / Kev)     │
-│    - Non-autoregressive single-forward pass (~50-100ms)│
-│    - Evaluated if FRUGAL_LLM_TYPESAFE_API_KEY is set   │
+│ 1. Non-Autoregressive Decision Engines (~50-150ms)     │
+│    - TypeSafe Jev / Kev (`system-one`)                 │
+│    - OpenAI Decisions API (`openai-decisions`)         │
+│    - Google Gemini Decisions (`gemini-decisions`)      │
+│    - Auto-activated by their respective API keys       │
 │    - Checks decision confidence against threshold      │
 └───────────────────────────┬────────────────────────────┘
                             │ (Inactive, below threshold, or error)
@@ -78,7 +80,7 @@ Incoming Request ("model": "auto")
 
 For every classifier in the list:
 1. **Activation Check:** If the classifier references an inactive provider (e.g. cloud API key or local base URL not set), Frugal LLM skips it with zero network overhead.
-2. **Confidence Check (System One only):** If a System One classifier returns a choice below `confidence_threshold` (0.0 to 1.0), the result is rejected and execution advances to the next classifier.
+2. **Confidence Check (Decision Engines):** If a decision classifier (`system-one`, `openai-decisions`, or `gemini-decisions`) returns a choice below `confidence_threshold` (0.0 to 1.0), the result is rejected and execution advances to the next classifier.
 3. **Failover:** If a classifier times out (`timeout_ms`) or returns an unrecognized response, Frugal LLM logs a warning and tries the next classifier in your configured sequence.
 4. **Fail-Fast:** If every classifier in the pipeline fails or is skipped, the proxy immediately returns an HTTP 503 routing error without guessing or masking failures.
 
@@ -86,15 +88,27 @@ For every classifier in the list:
 
 ## 3. Classifier Types
 
-Frugal LLM supports two distinct classifier engine types:
+Frugal LLM supports four classifier engine types across non-autoregressive decision APIs and LLM judges:
 
-### 1. `system-one` (Non-Autoregressive Decision Engines)
+### 1. `system-one` (TypeSafe `/v1/systemone` Protocol)
 
-- Integrates with calibrated decision models (such as [TypeSafe Jev](https://www.datacamp.com/blog/system-one-models-jev), [Kev](https://github.com/jaredpalmer/kev), or [Open-Jev-9B](https://huggingface.co/ZefanCai/Open-Jev-9B)).
-- Evaluates candidate models in a single forward pass, returning calibrated selection probabilities with **~50–100ms latency**.
+- Integrates with `/v1/systemone`-compatible decision models (such as [TypeSafe Jev](https://www.datacamp.com/blog/system-one-models-jev), Liquid AI `d1`, Microsoft Foundry `Microsoft-Decision-1`, Cloudflare `Clef`, Together `Tev1`, [Kev](https://github.com/jaredpalmer/kev), [Open-Jev-9B](https://huggingface.co/ZefanCai/Open-Jev-9B), or local Ollama v0.35+).
+- Evaluates candidate models in a single forward pass, returning calibrated selection probabilities with **~50–100ms latency** and `$0` output token cost.
 - Uses `confidence_threshold` (e.g. `0.70`). If confidence is below this value, the router safely cascades to subsequent classifiers.
 
-### 2. `llm` (Template-Driven LLM Judges)
+### 2. `openai-decisions` (OpenAI `POST /v1/decisions` Protocol)
+
+- Integrates with OpenAI's native Decisions API (`https://api.openai.com/v1/decisions`, default model `gpt-6-luna`) using `Authorization: Bearer` authentication.
+- Sends deterministic `choices` arrays for maximum prompt cache reuse (OpenAI offers free prompt caching and `$0` output tokens on `/v1/decisions`).
+- Automatically activates when `FRUGAL_LLM_OPENAI_API_KEY` is exported and respects `confidence_threshold`.
+
+### 3. `gemini-decisions` (Google `POST /v1beta/decisions` Protocol)
+
+- Integrates with Google's Gemini Decisions API (`https://generativelanguage.googleapis.com/v1beta/decisions`, default model `gemini-decision-1`) using `x-goog-api-key` authentication.
+- Evaluates candidate criteria in a single forward pass (`$0` output tokens, 262K context window).
+- Automatically activates when `FRUGAL_LLM_GEMINI_API_KEY` is exported and respects `confidence_threshold`.
+
+### 4. `llm` (Template-Driven LLM Judges)
 
 - Formats candidate providers and models into a prompt template (`templates/classifier_prompt.tmpl`).
 - Sends a lightweight, non-streaming completion request with `temperature: 0.0` and a compact token budget (e.g. `max_tokens: 300`).
@@ -259,7 +273,7 @@ dynamic_routing:
 
   # Prioritized classifier pipeline: evaluated in order until one succeeds
   classifiers:
-    # Example 1: Fast decision engine
+    # Example 1: TypeSafe System One decision engine
     - name: "typesafe-jev"
       type: "system-one"
       base_url: "https://api.typesafe.ai/v1"
@@ -269,7 +283,27 @@ dynamic_routing:
       timeout_ms: 3000
       max_prompt_chars: 4000
 
-    # Example 2: Zero-cost local judge
+    # Example 2: OpenAI Decisions API
+    - name: "openai-decisions"
+      type: "openai-decisions"
+      base_url: "https://api.openai.com/v1"
+      api_key: "${FRUGAL_LLM_OPENAI_API_KEY}"
+      model: "gpt-6-luna"
+      confidence_threshold: 0.70
+      timeout_ms: 3000
+      max_prompt_chars: 4000
+
+    # Example 3: Google Gemini Decisions API
+    - name: "gemini-decisions"
+      type: "gemini-decisions"
+      base_url: "https://generativelanguage.googleapis.com/v1beta"
+      api_key: "${FRUGAL_LLM_GEMINI_API_KEY}"
+      model: "gemini-decision-1"
+      confidence_threshold: 0.70
+      timeout_ms: 3000
+      max_prompt_chars: 4000
+
+    # Example 4: Zero-cost local judge
     - name: "local-classifier"
       type: "llm"
       provider: "local"

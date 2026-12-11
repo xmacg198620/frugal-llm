@@ -263,7 +263,29 @@ dynamic_routing:
       timeout_ms: 3000
       max_prompt_chars: 4000
 
-    # 2. Local LLM Judge ($0.00 Cost)
+    # 2. OpenAI Decisions API (~150ms single forward-pass, $0 output, free prompt caching)
+    # Automatically activated when FRUGAL_LLM_OPENAI_API_KEY is exported
+    - name: "openai-decisions"
+      type: "openai-decisions"
+      base_url: "https://api.openai.com/v1"
+      api_key: "${FRUGAL_LLM_OPENAI_API_KEY}"
+      model: "gpt-6-luna"
+      confidence_threshold: 0.70
+      timeout_ms: 3000
+      max_prompt_chars: 4000
+
+    # 3. Google Gemini Decisions API (~150ms single forward-pass, $0 output, 262K context)
+    # Automatically activated when FRUGAL_LLM_GEMINI_API_KEY is exported
+    - name: "gemini-decisions"
+      type: "gemini-decisions"
+      base_url: "https://generativelanguage.googleapis.com/v1beta"
+      api_key: "${FRUGAL_LLM_GEMINI_API_KEY}"
+      model: "gemini-decision-1"
+      confidence_threshold: 0.70
+      timeout_ms: 3000
+      max_prompt_chars: 4000
+
+    # 4. Local LLM Judge ($0.00 Cost)
     # Automatically activated when FRUGAL_LLM_LOCAL_BASE_URL is exported (e.g. Ollama, LM Studio, vLLM)
     - name: "local-classifier"
       type: "llm"
@@ -275,7 +297,7 @@ dynamic_routing:
       max_prompt_chars: 2000
       prompt_template_path: "templates/classifier_prompt.tmpl"
 
-    # 3. OpenRouter Free Tier ($0.00 Cost cloud LLM)
+    # 5. OpenRouter Free Tier ($0.00 Cost cloud LLM)
     # Automatically activated when FRUGAL_LLM_OPENROUTER_API_KEY is exported
     - name: "openrouter-classifier"
       type: "llm"
@@ -287,7 +309,7 @@ dynamic_routing:
       max_prompt_chars: 2000
       prompt_template_path: "templates/classifier_prompt.tmpl"
 
-    # 4. Google Gemini 4 Hydrogen (High-speed, cost-efficient cloud LLM)
+    # 6. Google Gemini 4 Hydrogen (High-speed, cost-efficient cloud LLM)
     # Automatically activated when FRUGAL_LLM_GEMINI_API_KEY is exported
     - name: "gemini-classifier"
       type: "llm"
@@ -299,7 +321,7 @@ dynamic_routing:
       max_prompt_chars: 2000
       prompt_template_path: "templates/classifier_prompt.tmpl"
 
-    # 5. OpenAI Flash (High-speed lightweight cloud LLM)
+    # 7. OpenAI Flash (High-speed lightweight cloud LLM)
     # Automatically activated when FRUGAL_LLM_OPENAI_API_KEY is exported
     - name: "openai-classifier"
       type: "llm"
@@ -311,7 +333,7 @@ dynamic_routing:
       max_prompt_chars: 2000
       prompt_template_path: "templates/classifier_prompt.tmpl"
 
-    # 6. AWS Bedrock Claude Haiku (High-speed cloud LLM)
+    # 8. AWS Bedrock Claude Haiku (High-speed cloud LLM)
     # Automatically activated when FRUGAL_LLM_AWS_* env vars exist or AWS credentials profile is found
     - name: "bedrock-classifier"
       type: "llm"
@@ -323,7 +345,7 @@ dynamic_routing:
       max_prompt_chars: 2000
       prompt_template_path: "templates/classifier_prompt.tmpl"
 
-    # 7. Azure AI Foundry Flash (High-speed cloud LLM)
+    # 9. Azure AI Foundry Flash (High-speed cloud LLM)
     # Automatically activated when FRUGAL_LLM_AZURE_BASE_URL and FRUGAL_LLM_AZURE_API_KEY are exported
     - name: "azure-classifier"
       type: "llm"

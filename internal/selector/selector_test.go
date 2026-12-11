@@ -2,6 +2,7 @@ package selector
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -420,6 +421,174 @@ func TestSystemOneClassifierAllFailFallbackToDefault(t *testing.T) {
 	}
 	if !strings.Contains(reason, "all classifiers failed") {
 		t.Errorf("Expected fail-fast reason, got %v", reason)
+	}
+}
+
+func TestOpenAIDecisionsClassifierSuccess(t *testing.T) {
+	var receivedAuth string
+	var receivedReq OpenAIDecisionsRequest
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/decisions" {
+			http.NotFound(w, r)
+			return
+		}
+		receivedAuth = r.Header.Get("Authorization")
+		if err := json.NewDecoder(r.Body).Decode(&receivedReq); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{
+			"model": "gpt-6-luna",
+			"answers": [
+				{
+					"type": "choice",
+					"name": "route",
+					"choice": "openai/gpt-5.6-sol",
+					"confidence": 0.94,
+					"probabilities": [
+						{"value": "openai/gpt-5.6-sol", "probability": 0.94},
+						{"value": "openai/gpt-5.6-terra", "probability": 0.06}
+					]
+				}
+			]
+		}`))
+	}))
+	defer ts.Close()
+
+	cfg := config.DynamicRoutingConfig{
+		Classifiers: []config.ClassifierConfig{
+			{
+				Name: "openai-decisions",
+				Type: "openai-decisions",
+				SystemOne: config.SystemOneClassifierConfig{
+					BaseURL:             ts.URL + "/v1",
+					APIKey:              "sk-test-decisions",
+					Model:               "gpt-6-luna",
+					ConfidenceThreshold: 0.7,
+					TimeoutMS:           1000,
+				},
+			},
+		},
+	}
+
+	sel := NewDynamicSelector(cfg, testProviders(), nil)
+	req := &model.ChatCompletionRequest{
+		Messages: []model.ChatMessage{{Role: "user", Content: "Verify formal contract terms."}},
+	}
+
+	gotModel, reason := sel.SelectModel(context.Background(), req)
+	if gotModel != "openai/gpt-5.6-sol" {
+		t.Fatalf("Expected 'openai/gpt-5.6-sol', got '%s' (reason: %s)", gotModel, reason)
+	}
+	if reason != "OpenAI Decisions Classifier: openai/gpt-5.6-sol" {
+		t.Errorf("Unexpected reason: %s", reason)
+	}
+	if receivedAuth != "Bearer sk-test-decisions" {
+		t.Errorf("Expected Bearer auth header, got '%s'", receivedAuth)
+	}
+	if receivedReq.Model != "gpt-6-luna" || len(receivedReq.Questions) != 1 || receivedReq.Questions[0].Name != "route" || len(receivedReq.Questions[0].Choices) == 0 {
+		t.Errorf("Unexpected OpenAI Decisions wire request: %+v", receivedReq)
+	}
+}
+
+func TestGeminiDecisionsClassifierSuccessAndFallback(t *testing.T) {
+	var receivedAPIKey string
+	var receivedReq GeminiDecisionsRequest
+
+	// Low confidence on first call (probability fallback), high confidence on second
+	callCount := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1beta/decisions" {
+			http.NotFound(w, r)
+			return
+		}
+		receivedAPIKey = r.Header.Get("x-goog-api-key")
+		if err := json.NewDecoder(r.Body).Decode(&receivedReq); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		callCount++
+		w.Header().Set("Content-Type", "application/json")
+		if callCount == 1 {
+			w.Write([]byte(`{
+				"answers": {
+					"route": {
+						"type": "choice",
+						"selection": "openai/gpt-5.6-terra",
+						"probabilities": {
+							"openai/gpt-5.6-terra": 0.40,
+							"anthropic/claude-sonnet-5": 0.60
+						}
+					}
+				}
+			}`))
+			return
+		}
+		w.Write([]byte(`{
+			"answers": {
+				"route": {
+					"type": "choice",
+					"selection": "anthropic/claude-sonnet-5",
+					"confidence": 0.91,
+					"probabilities": {
+						"anthropic/claude-sonnet-5": 0.91,
+						"openai/gpt-5.6-terra": 0.09
+					}
+				}
+			}
+		}`))
+	}))
+	defer ts.Close()
+
+	cfg := config.DynamicRoutingConfig{
+		Classifiers: []config.ClassifierConfig{
+			{
+				Name: "gemini-decisions",
+				Type: "gemini-decisions",
+				SystemOne: config.SystemOneClassifierConfig{
+					BaseURL:             ts.URL + "/v1beta",
+					APIKey:              "AIza-test-key",
+					Model:               "gemini-decision-1",
+					ConfidenceThreshold: 0.75,
+					TimeoutMS:           1000,
+				},
+			},
+			{
+				Name: "fallback-llm",
+				Type: "llm",
+				LLM: config.LLMClassifierConfig{
+					Provider:           "openai",
+					Model:              "gpt-5.6-sol",
+					PromptTemplatePath: "../../templates/classifier_prompt.tmpl",
+				},
+			},
+		},
+	}
+
+	exec := &mockExecutor{response: "openai/gpt-5.6-sol"}
+	sel := NewDynamicSelector(cfg, testProviders(), exec)
+	req := &model.ChatCompletionRequest{
+		Messages: []model.ChatMessage{{Role: "user", Content: "Refactor this Go package."}},
+	}
+
+	// First call: Gemini probability 0.40 < 0.75 -> falls back to LLM
+	gotModel, reason := sel.SelectModel(context.Background(), req)
+	if gotModel != "openai/gpt-5.6-sol" || reason != "LLM Classifier: openai/gpt-5.6-sol" {
+		t.Fatalf("Expected fallback to LLM 'openai/gpt-5.6-sol', got '%s' (%s)", gotModel, reason)
+	}
+	if receivedAPIKey != "AIza-test-key" {
+		t.Errorf("Expected x-goog-api-key header 'AIza-test-key', got '%s'", receivedAPIKey)
+	}
+	if receivedReq.Model != "gemini-decision-1" || receivedReq.Questions["route"].Type != "choice" {
+		t.Errorf("Unexpected Gemini Decisions wire request: %+v", receivedReq)
+	}
+
+	// Second call: Gemini confidence 0.91 >= 0.75 -> accepted
+	gotModel, reason = sel.SelectModel(context.Background(), req)
+	if gotModel != "anthropic/claude-sonnet-5" || reason != "Gemini Decisions Classifier: anthropic/claude-sonnet-5" {
+		t.Fatalf("Expected Gemini Decisions route to 'anthropic/claude-sonnet-5', got '%s' (%s)", gotModel, reason)
 	}
 }
 

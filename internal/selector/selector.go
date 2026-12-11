@@ -223,6 +223,36 @@ func (s *DynamicSelector) SelectModelFromSegments(ctx context.Context, segs []Se
 			}
 			logger.Warnf("System One classification via classifier '%s' failed or below confidence threshold (%v). Trying next pipeline option...", c.Name, err)
 
+		case "openai-decisions":
+			if !c.SystemOne.IsActive() {
+				logger.Debugf("[Classifier] Skipping OpenAI Decisions classifier '%s' (inactive: missing API key for remote endpoint '%s')", c.Name, c.SystemOne.BaseURL)
+				continue
+			}
+			prompt := BuildClassificationPrompt(segs, c.SystemOne.MaxPromptChars)
+			if prompt == "" {
+				continue
+			}
+			targetModel, err := s.classifyWithOpenAIDecisions(ctx, c.SystemOne, prompt)
+			if err == nil && targetModel != "" {
+				return targetModel, fmt.Sprintf("OpenAI Decisions Classifier: %s", targetModel)
+			}
+			logger.Warnf("OpenAI Decisions classification via classifier '%s' failed or below confidence threshold (%v). Trying next pipeline option...", c.Name, err)
+
+		case "gemini-decisions":
+			if !c.SystemOne.IsActive() {
+				logger.Debugf("[Classifier] Skipping Gemini Decisions classifier '%s' (inactive: missing API key for remote endpoint '%s')", c.Name, c.SystemOne.BaseURL)
+				continue
+			}
+			prompt := BuildClassificationPrompt(segs, c.SystemOne.MaxPromptChars)
+			if prompt == "" {
+				continue
+			}
+			targetModel, err := s.classifyWithGeminiDecisions(ctx, c.SystemOne, prompt)
+			if err == nil && targetModel != "" {
+				return targetModel, fmt.Sprintf("Gemini Decisions Classifier: %s", targetModel)
+			}
+			logger.Warnf("Gemini Decisions classification via classifier '%s' failed or below confidence threshold (%v). Trying next pipeline option...", c.Name, err)
+
 		case "llm":
 			pName := strings.ToLower(strings.TrimSpace(c.LLM.Provider))
 			if s.activeProviders != nil && !s.activeProviders[pName] {

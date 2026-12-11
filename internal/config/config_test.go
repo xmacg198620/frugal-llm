@@ -643,3 +643,62 @@ dynamic_routing:
 		t.Errorf("Expected error to mention no active classifiers found, got: %v", err)
 	}
 }
+
+func TestOpenAIAndGeminiDecisionsConfigDefaultsAndFiltering(t *testing.T) {
+	t.Setenv("TEST_DECISIONS_OPENAI_KEY", "sk-openai-decisions")
+	t.Setenv("TEST_DECISIONS_GEMINI_KEY", "AIza-gemini-decisions")
+
+	tmpFile, err := os.CreateTemp("", "config_decisions_*.yaml")
+	if err != nil {
+		t.Fatalf("Failed to create temp config file: %v", err)
+	}
+	defer os.Remove(tmpFile.Name())
+
+	content := `
+server:
+  port: "8080"
+providers:
+  - name: "openai"
+    type: "openai"
+    base_url: "https://api.openai.com/v1"
+    api_key: "${TEST_DECISIONS_OPENAI_KEY}"
+    models:
+      - name: "gpt-6-luna"
+dynamic_routing:
+  classifiers:
+    - name: "openai-dec"
+      type: "openai-decisions"
+      api_key: "${TEST_DECISIONS_OPENAI_KEY}"
+      confidence_threshold: 0.75
+    - name: "gemini-dec"
+      type: "gemini-decisions"
+      api_key: "${TEST_DECISIONS_GEMINI_KEY}"
+      confidence_threshold: 0.80
+    - name: "inactive-gemini-dec"
+      type: "gemini-decisions"
+      api_key: "${UNSET_DECISIONS_GEMINI_KEY}"
+`
+	if _, err := tmpFile.WriteString(content); err != nil {
+		t.Fatalf("Failed to write temp file: %v", err)
+	}
+	tmpFile.Close()
+
+	cfg, err := LoadConfig(tmpFile.Name())
+	if err != nil {
+		t.Fatalf("LoadConfig failed: %v", err)
+	}
+
+	if len(cfg.DynamicRouting.Classifiers) != 2 {
+		t.Fatalf("Expected 2 active classifiers, got %d", len(cfg.DynamicRouting.Classifiers))
+	}
+
+	oa := cfg.DynamicRouting.Classifiers[0]
+	if oa.Type != "openai-decisions" || oa.SystemOne.BaseURL != "https://api.openai.com/v1" || oa.SystemOne.Model != "gpt-6-luna" {
+		t.Errorf("Unexpected openai-decisions defaults: type=%s base_url=%s model=%s", oa.Type, oa.SystemOne.BaseURL, oa.SystemOne.Model)
+	}
+
+	gm := cfg.DynamicRouting.Classifiers[1]
+	if gm.Type != "gemini-decisions" || gm.SystemOne.BaseURL != "https://generativelanguage.googleapis.com/v1beta" || gm.SystemOne.Model != "gemini-decision-1" {
+		t.Errorf("Unexpected gemini-decisions defaults: type=%s base_url=%s model=%s", gm.Type, gm.SystemOne.BaseURL, gm.SystemOne.Model)
+	}
+}

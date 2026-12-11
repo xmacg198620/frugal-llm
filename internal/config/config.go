@@ -54,8 +54,8 @@ func (cfg SystemOneClassifierConfig) IsActive() bool {
 
 // ClassifierConfig represents a generic classifier entry embedding common metadata and type-specific configurations.
 type ClassifierConfig struct {
-	Name string `yaml:"name"` // Generic metadata: "system-one-classifier", "llm-classifier", "regex-classifier"
-	Type string `yaml:"type"` // Generic metadata: "system-one", "llm", "regex"
+	Name string `yaml:"name"` // Generic metadata: "system-one-classifier", "openai-decisions", "gemini-decisions", "llm-classifier"
+	Type string `yaml:"type"` // Protocol type: "system-one", "openai-decisions", "gemini-decisions", "llm"
 
 	// Shared / inlined YAML fields
 	Provider            string   `yaml:"provider,omitempty"`
@@ -250,9 +250,9 @@ func loadYAMLConfig(path string) (*Config, error) {
 		cl := rawCl
 		cl.sync()
 		switch strings.ToLower(cl.Type) {
-		case "system-one":
+		case "system-one", "openai-decisions", "gemini-decisions":
 			if !cl.SystemOne.IsActive() {
-				logger.Debugf("Classifier '%s' skipped (inactive System One / missing credentials)", cl.Name)
+				logger.Debugf("Classifier '%s' skipped (inactive %s / missing credentials)", cl.Name, cl.Type)
 				continue
 			}
 			activeClassifiers = append(activeClassifiers, cl)
@@ -272,6 +272,16 @@ func loadYAMLConfig(path string) (*Config, error) {
 	return cfg, nil
 }
 
+// IsDecisionClassifierType returns true if the classifier type uses a non-autoregressive decision protocol.
+func IsDecisionClassifierType(classifierType string) bool {
+	switch strings.ToLower(strings.TrimSpace(classifierType)) {
+	case "system-one", "openai-decisions", "gemini-decisions":
+		return true
+	default:
+		return false
+	}
+}
+
 func (cl *ClassifierConfig) sync() {
 	if cl.Type == "" {
 		cl.Type = "llm"
@@ -279,7 +289,8 @@ func (cl *ClassifierConfig) sync() {
 	if cl.Name == "" {
 		cl.Name = cl.Type + "-classifier"
 	}
-	if strings.ToLower(cl.Type) == "system-one" {
+	lowerType := strings.ToLower(strings.TrimSpace(cl.Type))
+	if IsDecisionClassifierType(lowerType) {
 		if cl.SystemOne.BaseURL == "" {
 			cl.SystemOne.BaseURL = cl.BaseURL
 		}
@@ -290,7 +301,14 @@ func (cl *ClassifierConfig) sync() {
 			cl.SystemOne.BaseURL = cl.SystemOne.Endpoint
 		}
 		if cl.SystemOne.BaseURL == "" {
-			cl.SystemOne.BaseURL = "https://api.typesafe.ai/v1"
+			switch lowerType {
+			case "openai-decisions":
+				cl.SystemOne.BaseURL = "https://api.openai.com/v1"
+			case "gemini-decisions":
+				cl.SystemOne.BaseURL = "https://generativelanguage.googleapis.com/v1beta"
+			default:
+				cl.SystemOne.BaseURL = "https://api.typesafe.ai/v1"
+			}
 		}
 		cl.SystemOne.BaseURL = strings.TrimRight(strings.TrimSpace(cl.SystemOne.BaseURL), "/")
 
@@ -298,7 +316,14 @@ func (cl *ClassifierConfig) sync() {
 			cl.SystemOne.Model = cl.Model
 		}
 		if cl.SystemOne.Model == "" {
-			cl.SystemOne.Model = "jev-latest"
+			switch lowerType {
+			case "openai-decisions":
+				cl.SystemOne.Model = "gpt-6-luna"
+			case "gemini-decisions":
+				cl.SystemOne.Model = "gemini-decision-1"
+			default:
+				cl.SystemOne.Model = "jev-latest"
+			}
 		}
 		if cl.SystemOne.TimeoutMS <= 0 {
 			cl.SystemOne.TimeoutMS = cl.TimeoutMS
@@ -394,7 +419,7 @@ func (c *Config) Validate() error {
 	for i := range c.DynamicRouting.Classifiers {
 		cl := &c.DynamicRouting.Classifiers[i]
 		cl.sync()
-		if strings.ToLower(cl.Type) == "system-one" {
+		if IsDecisionClassifierType(cl.Type) {
 			baseURL := strings.TrimSpace(cl.SystemOne.BaseURL)
 			if baseURL == "" {
 				baseURL = strings.TrimSpace(cl.SystemOne.Endpoint)
@@ -406,7 +431,7 @@ func (c *Config) Validate() error {
 				return fmt.Errorf("configuration error: classifier '%s' confidence_threshold must be between 0.0 and 1.0", cl.Name)
 			}
 			if !cl.SystemOne.IsActive() {
-				return fmt.Errorf("configuration error: System One classifier '%s' is inactive (missing API key or endpoint)", cl.Name)
+				return fmt.Errorf("configuration error: decision classifier '%s' (%s) is inactive (missing API key or endpoint)", cl.Name, cl.Type)
 			}
 		}
 		if strings.ToLower(cl.Type) == "llm" {
