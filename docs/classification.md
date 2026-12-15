@@ -23,7 +23,7 @@ In `config.yaml`, `dynamic_routing.trigger_mode` controls when classification is
 | `alias_or_unprefixed` | Classifies configured auto aliases or any model name without a `/` prefix (e.g. `gpt-6-luna`). |
 
 > [!NOTE]
-> Requests specifying an explicit `provider/model` (e.g. `openai/gpt-6.2-astra` or `anthropic/claude-sonnet-5-5`) completely bypass dynamic classification and route directly to the designated provider adapter.
+> Requests specifying an explicit `provider/model` (e.g. `openai/gpt-6.3-astra` or `anthropic/claude-sonnet-5-5`) completely bypass dynamic classification and route directly to the designated provider adapter.
 
 ---
 

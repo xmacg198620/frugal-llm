@@ -54,9 +54,9 @@ providers:
     max_retries: 2
     max_timeout_ms: 30000
     models:
-      - name: "gpt-6.2-astra"
+      - name: "gpt-6.3-astra"
         cost_factor: "$$$$"
-        description: "Frontier flagship reasoning model, best for deep scientific discovery, dense legal cross-checking, formal logic, complex system architecture, and advanced mathematical proofs."
+        description: "Frontier 1M-context multimodal (text/image/audio/video) reasoning model, best for deep scientific discovery, dense legal analysis, formal logic, complex system architecture, senior-level code audits, and advanced mathematical proofs."
       - name: "gpt-6.2-sol"
         cost_factor: "$$"
         description: "Balanced flagship workhorse, best for scoped multi-file pull requests, structured refactoring, formal verification, and methodical feature implementation."
@@ -73,9 +73,9 @@ providers:
     base_url: "https://api.openai.com/v1"
     api_key: "${FRUGAL_LLM_WORK_OPENAI_API_KEY}"
     models:
-      - name: "gpt-6.2-astra"
+      - name: "gpt-6.3-astra"
         cost_factor: "$$$$"
-        description: "Enterprise/work OpenAI instance flagship frontier reasoning model, best for deep scientific discovery, dense legal cross-checking, formal logic, complex system architecture, and advanced mathematical proofs."
+        description: "Enterprise/work OpenAI instance frontier 1M-context multimodal reasoning model, best for deep scientific discovery, dense legal analysis, formal logic, complex system architecture, senior-level code audits, and advanced mathematical proofs."
 
   # 3. DeepSeek (OpenAI-compatible protocol)
   - name: "deepseek"
@@ -187,9 +187,9 @@ providers:
     base_url: "${FRUGAL_LLM_AZURE_BASE_URL}" # e.g. "https://<resource>.openai.azure.com/openai/v1" or "https://<resource>.models.ai.azure.com"
     api_key: "${FRUGAL_LLM_AZURE_API_KEY}"
     models:
-      - name: "gpt-6.2-astra"
+      - name: "gpt-6.3-astra"
         cost_factor: "$$$$"
-        description: "Frontier flagship reasoning model, best for deep scientific discovery, dense legal cross-checking, formal logic, complex system architecture, and advanced mathematical proofs."
+        description: "Frontier 1M-context multimodal (text/image/audio/video) reasoning model, best for deep scientific discovery, dense legal analysis, formal logic, complex system architecture, senior-level code audits, and advanced mathematical proofs."
       - name: "gpt-6.2-sol"
         cost_factor: "$$"
         description: "Balanced flagship workhorse, best for scoped multi-file pull requests, structured refactoring, formal verification, and methodical feature implementation."
