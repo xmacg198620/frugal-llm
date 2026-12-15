@@ -28,12 +28,17 @@ Frugal LLM routes across any combination of cloud providers and local engines:
 - **OpenAI** (GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna)
 - **Google Gemini** (Gemini 4 Carbon, Neon, Hydrogen)
 - **Anthropic Claude** (Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5)
-- **AWS Bedrock** (Converse API with SigV4 signing & dynamic credentials)
+- **AWS Bedrock** (Bedrock Runtime Converse API via AWS SigV4, or Bedrock Mantle OpenAI-compatible API via Bedrock API Key bearer tokens)
 - **Azure AI Foundry** (OpenAI-compatible deployments)
 - **DeepSeek** (DeepSeek V4.1 Flash, V4 Pro)
 - **Groq & Together AI** (Ultra-fast open-weight inference)
 - **Local LLM Engines** (LM Studio, Ollama, vLLM, llama.cpp, Jan.ai)
 - **HuggingFace Router**
+
+> [!NOTE]
+> **AWS Bedrock Authentication Modes:**
+> - **Bedrock Runtime (`type: "bedrock"`):** Uses `bedrock-runtime.<region>.amazonaws.com` (Converse API) with **AWS SigV4** signing (`FRUGAL_LLM_AWS_*` env vars, `~/.aws/credentials`, or STS session tokens).
+> - **Bedrock Mantle (`type: "openai"`):** Uses `bedrock-mantle.<region>.api.aws/v1` (OpenAI-compatible `/v1/chat/completions` & `/v1/responses`) with an **Amazon Bedrock API Key** (`Authorization: Bearer`, governed by IAM `bedrock-mantle:CallWithBearerToken`). *(Mantle also supports SigV4, but requires signing service name `bedrock-mantle` instead of `bedrock`.)*
 
 ---
 
@@ -127,7 +132,7 @@ For deep dives into architecture, advanced configurations, and integrations:
   - Custom YAML configuration (`config.yaml`), model catalogs, and cost factors
   - Docker Compose setups and platform-specific commands (PowerShell, Windows CMD)
   - Connecting Docker to host local models (Ollama, LM Studio)
-  - AWS Bedrock IAM credentials, STS token hot-reloading, and AWS SSO profiles
+  - AWS Bedrock Runtime (SigV4 / IAM / STS / AWS SSO) and Bedrock Mantle (Bearer API Key)
   - Building and running from source (`make`, Go 1.22+)
 
 ---

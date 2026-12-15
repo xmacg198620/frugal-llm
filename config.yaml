@@ -18,12 +18,17 @@
 #     export FRUGAL_LLM_AZURE_API_KEY="..."       # For Azure AI Foundry
 #     export FRUGAL_LLM_AZURE_BASE_URL="https://<resource>.openai.azure.com/openai/v1"
 #
-#   AWS Bedrock (Activated when FRUGAL_LLM_AWS_* env vars exist or ~/.aws/credentials profile is found):
+#   AWS Bedrock Runtime — Converse API via AWS SigV4 (Activated when FRUGAL_LLM_AWS_* env vars or ~/.aws/credentials profile exist):
 #     export FRUGAL_LLM_AWS_ACCESS_KEY_ID="..."     # (Optional if ~/.aws/credentials exists)
 #     export FRUGAL_LLM_AWS_SECRET_ACCESS_KEY="..."
 #     export FRUGAL_LLM_AWS_REGION="us-west-2"      # Defaults to us-west-2 if omitted
 #     export FRUGAL_LLM_AWS_SESSION_TOKEN="..."     # Optional: for temporary STS tokens
 #     export FRUGAL_LLM_AWS_PROFILE="default"       # Optional: defaults to 'default' profile
+#
+#   AWS Bedrock Mantle — OpenAI-compatible API (Optional custom provider using type: "openai"):
+#     Point base_url to "https://bedrock-mantle.<region>.api.aws/v1" and set api_key to an
+#     Amazon Bedrock API Key (Authorization: Bearer; requires IAM bedrock-mantle:CallWithBearerToken).
+#     (Note: Mantle SigV4 uses signing service "bedrock-mantle", not "bedrock".)
 #
 #   Local LLM Server (Activated when base URL is exported):
 #     export FRUGAL_LLM_LOCAL_BASE_URL="http://localhost:1234/v1"   # e.g., LM Studio, llama.cpp, vLLM
@@ -200,8 +205,12 @@ providers:
         cost_factor: "$"
         description: "High-speed lightweight model, best for rapid queries, data extraction, routing, and high-frequency routine interactions."
 
-  # 10. AWS Bedrock (Converse API with SigV4 Signing)
-  # Priority: FRUGAL_LLM_AWS_* env vars -> AWS profile (credentials + config region) -> skipped
+  # 10. AWS Bedrock Runtime (Converse API with AWS SigV4 Signing, service: "bedrock")
+  # Auth priority: FRUGAL_LLM_AWS_* env vars -> AWS profile (credentials + config region) -> skipped
+  # Note: For AWS Bedrock Mantle (OpenAI-compatible /v1/chat/completions & /v1/responses at
+  # https://bedrock-mantle.{region}.api.aws/v1), configure a separate type: "openai" provider
+  # with an Amazon Bedrock API Key (Authorization: Bearer; IAM: bedrock-mantle:CallWithBearerToken).
+  # Mantle also supports SigV4, but requires signing service name "bedrock-mantle" instead of "bedrock".
   - name: "bedrock"
     type: "bedrock"
     base_url: "" # Optional: auto-defaults to https://bedrock-runtime.{region}.amazonaws.com
