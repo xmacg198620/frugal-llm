@@ -177,20 +177,21 @@ func (s *DynamicSelector) IsAutoAlias(modelName string) bool {
 
 // ShouldSelect returns true if dynamic routing should be applied to the requested model.
 func (s *DynamicSelector) ShouldSelect(modelName string) bool {
-	lower := strings.ToLower(modelName)
+	lower := strings.ToLower(strings.TrimSpace(modelName))
 	if s.aliasesMap[lower] {
 		return true
 	}
 
-	switch strings.ToLower(s.cfg.TriggerMode) {
-	case "alias_only":
-		return s.aliasesMap[lower]
-	case "alias_or_unprefixed":
-		return !strings.Contains(modelName, "/")
+	switch strings.ToLower(strings.TrimSpace(s.cfg.TriggerMode)) {
 	case "always":
+		return true
+	case "alias_only":
+		return false
+	case "alias_or_unknown":
 		fallthrough
 	default:
-		return true
+		_, known := s.targetsMap[lower]
+		return !known
 	}
 }
 

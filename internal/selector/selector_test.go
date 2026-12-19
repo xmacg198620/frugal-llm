@@ -65,19 +65,48 @@ func testConfig() config.DynamicRoutingConfig {
 }
 
 func TestShouldSelect(t *testing.T) {
-	cfg := testConfig()
-	sel := NewDynamicSelector(cfg, testProviders(), nil)
+	providers := testProviders()
 
-	if !sel.ShouldSelect("auto") {
-		t.Errorf("Expected 'auto' to trigger dynamic selection")
+	tests := []struct {
+		name        string
+		triggerMode string
+		modelName   string
+		want        bool
+	}{
+		// always: unconditionally triggers even for exact configured provider/model
+		{name: "always/auto", triggerMode: "always", modelName: "auto", want: true},
+		{name: "always/alias", triggerMode: "always", modelName: "frugal-router", want: true},
+		{name: "always/known_target_overridden", triggerMode: "always", modelName: "openai/gpt-5.6-sol", want: true},
+		{name: "always/unknown", triggerMode: "always", modelName: "gpt-4o", want: true},
+
+		// alias_only: strict — triggers only for configured auto_aliases
+		{name: "alias_only/auto", triggerMode: "alias_only", modelName: "auto", want: true},
+		{name: "alias_only/alias", triggerMode: "alias_only", modelName: "frugal-router", want: true},
+		{name: "alias_only/known_target_passthrough", triggerMode: "alias_only", modelName: "openai/gpt-5.6-sol", want: false},
+		{name: "alias_only/unknown_not_routed", triggerMode: "alias_only", modelName: "gpt-4o", want: false},
+		{name: "alias_only/unknown_prefixed_not_routed", triggerMode: "alias_only", modelName: "unknown/model", want: false},
+
+		// alias_or_unknown (and default empty): triggers on aliases or any non-exact target
+		{name: "alias_or_unknown/auto", triggerMode: "alias_or_unknown", modelName: "auto", want: true},
+		{name: "alias_or_unknown/alias", triggerMode: "alias_or_unknown", modelName: "frugal-router", want: true},
+		{name: "alias_or_unknown/known_target_passthrough", triggerMode: "alias_or_unknown", modelName: "openai/gpt-5.6-sol", want: false},
+		{name: "alias_or_unknown/known_target_case_insensitive", triggerMode: "alias_or_unknown", modelName: "OpenAI/GPT-5.6-Sol", want: false},
+		{name: "alias_or_unknown/bare_model_name_triggers", triggerMode: "alias_or_unknown", modelName: "gpt-5.6-sol", want: true},
+		{name: "alias_or_unknown/unknown_bare_triggers", triggerMode: "alias_or_unknown", modelName: "gpt-4o", want: true},
+		{name: "alias_or_unknown/unknown_prefixed_triggers", triggerMode: "alias_or_unknown", modelName: "unknown/gpt-5.6-sol", want: true},
+		{name: "default_empty/known_target_passthrough", triggerMode: "", modelName: "anthropic/claude-sonnet-5", want: false},
+		{name: "default_empty/unknown_triggers", triggerMode: "", modelName: "gpt-4o", want: true},
 	}
 
-	if !sel.ShouldSelect("frugal-router") {
-		t.Errorf("Expected 'frugal-router' to trigger dynamic selection")
-	}
-
-	if !sel.ShouldSelect("gpt-4o") {
-		t.Errorf("Expected 'gpt-4o' to trigger dynamic selection under 'always' mode")
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := testConfig()
+			cfg.TriggerMode = tc.triggerMode
+			sel := NewDynamicSelector(cfg, providers, nil)
+			if got := sel.ShouldSelect(tc.modelName); got != tc.want {
+				t.Errorf("TriggerMode=%q ShouldSelect(%q) = %v, want %v", tc.triggerMode, tc.modelName, got, tc.want)
+			}
+		})
 	}
 }
 

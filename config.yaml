@@ -249,7 +249,7 @@ providers:
 
 # Dynamic Provider & Model Selection Layer
 dynamic_routing:
-  trigger_mode: "always" # Options: "always", "alias_only", "alias_or_unprefixed"
+  trigger_mode: "alias_or_unknown" # Options: "alias_or_unknown" (default), "always", "alias_only"
   session_ttl: 7200           # Sliding TTL for Responses API sessions in seconds (default: 2h)
   session_max_entries: 10000  # Max LRU cache entries for session binding (default: 10000)
   auto_aliases:

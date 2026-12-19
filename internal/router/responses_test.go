@@ -43,6 +43,7 @@ func TestResponses_PassThroughModelRewriteAndUnknownFields(t *testing.T) {
 				Type:    "openai",
 				BaseURL: ts.URL,
 				APIKey:  "secret-key-xyz",
+				Models:  []config.ModelInfo{{Name: "gpt-5.6-sol"}},
 			},
 		},
 		DynamicRouting: config.DynamicRoutingConfig{},
@@ -133,6 +134,7 @@ func TestResponses_SSEByteIdenticalRelay(t *testing.T) {
 				Name:    "mock-sse",
 				Type:    "openai",
 				BaseURL: ts.URL,
+				Models:  []config.ModelInfo{{Name: "stream-model"}},
 			},
 		},
 	}
@@ -177,6 +179,7 @@ func TestResponses_UpstreamErrorsRelayedWithNoRetries(t *testing.T) {
 						Type:       "openai",
 						BaseURL:    ts.URL,
 						MaxRetries: 5, // Even with retries configured for chat, responses MUST NOT retry
+						Models:     []config.ModelInfo{{Name: "some-model"}},
 					},
 				},
 			}
@@ -226,7 +229,11 @@ func TestResponses_LocalErrors(t *testing.T) {
 				Name:    "mock-openai",
 				Type:    "openai",
 				BaseURL: "http://127.0.0.1:54321", // unreachable port
+				Models:  []config.ModelInfo{{Name: "model"}},
 			},
+		},
+		DynamicRouting: config.DynamicRoutingConfig{
+			TriggerMode: "alias_only",
 		},
 	}
 	r := NewRouter(cfg)
@@ -338,7 +345,7 @@ func TestResponses_FollowUpToolTurnsAndStructuredSessionKeys(t *testing.T) {
 			},
 		},
 		DynamicRouting: config.DynamicRoutingConfig{
-			TriggerMode: "always",
+			TriggerMode: "alias_or_unknown",
 			AutoAliases: []string{"auto"},
 			Classifiers: []config.ClassifierConfig{
 				{
@@ -424,7 +431,7 @@ func TestResponses_AutoAliasSessionRoutingAndFailure503(t *testing.T) {
 			},
 		},
 		DynamicRouting: config.DynamicRoutingConfig{
-			TriggerMode: "always",
+			TriggerMode: "alias_or_unknown",
 			AutoAliases: []string{"auto"},
 			Classifiers: []config.ClassifierConfig{
 				{

@@ -702,3 +702,33 @@ dynamic_routing:
 		t.Errorf("Unexpected gemini-decisions defaults: type=%s base_url=%s model=%s", gm.Type, gm.SystemOne.BaseURL, gm.SystemOne.Model)
 	}
 }
+
+func TestTriggerModeDefaultAndValidation(t *testing.T) {
+	cfg := &Config{
+		Providers: map[string]ProviderConfig{
+			"openai": {
+				Name:    "openai",
+				Type:    "openai",
+				BaseURL: "https://api.openai.com/v1",
+				APIKey:  "sk-test",
+				Models:  []ModelInfo{{Name: "gpt-6-luna"}},
+			},
+		},
+		DynamicRouting: DynamicRoutingConfig{
+			TriggerMode: "alias_or_unprefixed",
+			Classifiers: []ClassifierConfig{
+				{Name: "llm", Type: "llm", Provider: "openai", Model: "gpt-6-luna"},
+			},
+		},
+	}
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "invalid dynamic_routing.trigger_mode") {
+		t.Fatalf("Expected validation error for invalid trigger_mode, got: %v", err)
+	}
+
+	for _, valid := range []string{"", "alias_or_unknown", "always", "alias_only"} {
+		cfg.DynamicRouting.TriggerMode = valid
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("Expected trigger_mode=%q to be valid, got: %v", valid, err)
+		}
+	}
+}

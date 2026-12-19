@@ -50,9 +50,8 @@ func (r *Router) ExecuteResponses(ctx context.Context, body []byte, clientHeader
 	}
 	modelStr = strings.TrimSpace(modelStr)
 
-	// Check if model should be dynamically selected (auto aliases)
-	// Explicit provider/model requests bypass classification and session store (D-17, R3).
-	isAuto := r.selector != nil && (r.selector.IsAutoAlias(modelStr) || (!strings.Contains(modelStr, "/") && r.selector.ShouldSelect(modelStr)))
+	// Check if model should be dynamically selected based on configured trigger_mode
+	isAuto := r.selector != nil && r.selector.ShouldSelect(modelStr)
 	if isAuto {
 		var promptCacheKey string
 		if raw, ok := rawMap["prompt_cache_key"]; ok {

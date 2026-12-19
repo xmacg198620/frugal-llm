@@ -78,7 +78,7 @@ type ClassifierConfig struct {
 
 // DynamicRoutingConfig holds settings for dynamic provider/model selection and prioritized classifiers pipeline.
 type DynamicRoutingConfig struct {
-	TriggerMode       string             `yaml:"trigger_mode"` // "always", "alias_only", "alias_or_unprefixed"
+	TriggerMode       string             `yaml:"trigger_mode"` // "alias_or_unknown", "always", "alias_only"
 	AutoAliases       []string           `yaml:"auto_aliases"`
 	SessionTTL        int                `yaml:"session_ttl,omitempty"`         // Sliding TTL for Responses sessions in seconds (default: 7200)
 	SessionMaxEntries int                `yaml:"session_max_entries,omitempty"` // Max entries in LRU session cache (default: 10000)
@@ -206,7 +206,7 @@ func loadYAMLConfig(path string) (*Config, error) {
 	}
 
 	if cfg.DynamicRouting.TriggerMode == "" {
-		cfg.DynamicRouting.TriggerMode = "always"
+		cfg.DynamicRouting.TriggerMode = "alias_or_unknown"
 	}
 	if len(cfg.DynamicRouting.AutoAliases) == 0 {
 		cfg.DynamicRouting.AutoAliases = []string{"auto", "frugal-router"}
@@ -410,6 +410,15 @@ func (c *Config) Validate() error {
 	}
 	if modelsCount == 0 {
 		return fmt.Errorf("configuration error: no supported models configured under active providers")
+	}
+
+	if tm := strings.ToLower(strings.TrimSpace(c.DynamicRouting.TriggerMode)); tm != "" {
+		switch tm {
+		case "always", "alias_only", "alias_or_unknown":
+			// valid
+		default:
+			return fmt.Errorf("configuration error: invalid dynamic_routing.trigger_mode '%s' (must be 'alias_or_unknown', 'always', or 'alias_only')", c.DynamicRouting.TriggerMode)
+		}
 	}
 
 	if len(c.DynamicRouting.Classifiers) == 0 {

@@ -18,12 +18,12 @@ In `config.yaml`, `dynamic_routing.trigger_mode` controls when classification is
 
 | Mode | Behavior |
 | :--- | :--- |
-| `always` *(default)* | Classifies any request whose model is an auto alias or does not match a direct `provider/model` target. |
-| `alias_only` | Only classifies requests whose model exactly matches an entry in `dynamic_routing.auto_aliases` (e.g. `auto`, `frugal-router`). |
-| `alias_or_unprefixed` | Classifies configured auto aliases or any model name without a `/` prefix (e.g. `gpt-6-luna`). |
+| `alias_or_unknown` *(default)* | Classifies any request matching `auto_aliases` or any model name that does not exactly match a configured `provider/model` target. Exact configured `provider/model` targets pass through directly. |
+| `always` | Unconditionally classifies and auto-routes **every** request, even when an explicit configured `provider/model` target is provided (useful for enforcing cost governance over IDEs/agents). |
+| `alias_only` | Strict mode: classifies **only** requests matching `auto_aliases` (e.g. `auto`, `frugal-router`). Valid configured `provider/model` targets pass through directly; unrecognized model names return an error. |
 
 > [!NOTE]
-> Requests specifying an explicit `provider/model` (e.g. `openai/gpt-6.3-astra` or `anthropic/claude-sonnet-5-5`) completely bypass dynamic classification and route directly to the designated provider adapter.
+> Under `alias_or_unknown` and `alias_only`, direct passthrough requires an **exact `provider/model`** match (e.g. `openai/gpt-6.3-astra` or `anthropic/claude-sonnet-5-5`). Bare model names without a provider prefix are never matched directly to avoid ambiguity across providers sharing the same model name.
 
 ---
 
@@ -264,7 +264,7 @@ Dynamic routing and custom classifier pipelines are configured in `config.yaml`:
 
 ```yaml
 dynamic_routing:
-  trigger_mode: "always"                 # "always", "alias_only", or "alias_or_unprefixed"
+  trigger_mode: "alias_or_unknown"       # "alias_or_unknown", "always", or "alias_only"
   auto_aliases:
     - "auto"
     - "frugal-router"
