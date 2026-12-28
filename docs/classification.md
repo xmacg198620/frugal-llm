@@ -23,7 +23,7 @@ In `config.yaml`, `dynamic_routing.trigger_mode` controls when classification is
 | `alias_only` | Strict mode: classifies **only** requests matching `auto_aliases` (e.g. `auto`, `frugal-router`). Valid configured `provider/model` targets pass through directly; unrecognized model names return an error. |
 
 > [!NOTE]
-> Under `alias_or_unknown` and `alias_only`, direct passthrough requires an **exact `provider/model`** match (e.g. `openai/gpt-6.3-astra` or `anthropic/claude-sonnet-5-5`). Bare model names without a provider prefix are never matched directly to avoid ambiguity across providers sharing the same model name.
+> Under `alias_or_unknown` and `alias_only`, direct passthrough requires an **exact `provider/model`** match (e.g. `openai/gpt-6.3-astra` or `anthropic/claude-sonnet-5-6`). Bare model names without a provider prefix are never matched directly to avoid ambiguity across providers sharing the same model name.
 
 ---
 

@@ -27,7 +27,7 @@ Frugal LLM routes across any combination of cloud providers and local engines:
 
 - **OpenAI** (GPT-6.3 Astra, GPT-6.2 Sol, GPT-6.1 Terra, GPT-6 Luna)
 - **Google Gemini** (Gemini 4 Carbon, Neon, Hydrogen)
-- **Anthropic Claude** (Claude Fable 5.2, Opus 5.5, Sonnet 5.5, Haiku 5.5)
+- **Anthropic Claude** (Claude Fable 5.2, Opus 5.6, Sonnet 5.6, Haiku 5.5)
 - **AWS Bedrock** (Bedrock Runtime Converse API via AWS SigV4, or Bedrock Mantle OpenAI-compatible API via Bedrock API Key bearer tokens)
 - **Azure AI Foundry** (OpenAI-compatible deployments)
 - **DeepSeek** (DeepSeek V4.1 Flash, V4 Pro)
